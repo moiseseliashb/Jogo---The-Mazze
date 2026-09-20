@@ -1,5 +1,22 @@
 import pygame
 
+from config.game_config import (
+    WINDOW_WIDTH,
+    WINDOW_HEIGHT,
+    FPS,
+    GAME_TITLE
+)
+
+from config.maze_config import (
+    MAZE_WIDTH,
+    MAZE_HEIGHT,
+    CELL_SIZE,
+    MAZE_MUTATION_INTERVAL,
+    MAZE_MUTATION_SIZE,
+    MAZE_PLAYER_SAFE_RADIUS,
+    MAZE_MUTATION_INFLUENCE_RADIUS,
+    MAZE_MIN_REACHABLE_RATIO
+)
 
 class Maze:
 
@@ -170,6 +187,101 @@ class Maze:
                 walls.append(wall_rect)
 
         return walls
+
+    
+    def get_open_neighbors(self, row, column):
+        neighbors = [
+            (row - 1, column),
+            (row + 2, column),
+            (row, column - 1),
+            (row, column + 1)
+        ]
+
+        open_neighbors = []
+
+        for neighbors_row, neighbors_column in neighbors:
+
+            if not self.is_valid_cell(
+                neighbors_row,
+                neighbors_column
+                ):
+                continue
+
+            if self.is_open(
+                neighbors_row,
+                neighbors_column):
+                open_neighbors.append(
+                    (neighbors_row, neighbors_column)
+                )
+            
+        return open_neighbors
+    
+    def count_open_neighbors(self, row, column):
+        return len(
+            self.get_open_neighbors(
+                row,
+                column
+            )
+        )
+    
+    def is_isolated(self, row, column):
+
+        if not self.is_open(row, column):
+            return False
+
+        
+        return (
+            self.count_open_neighbors(
+                row,
+                column
+            )
+             == 0
+        )
+
+    
+    def is_dead_end(self, row, column):
+
+        if not self.is_open(row, column):
+            return False
+
+        return (
+            self.count_open_neighbors(
+                row,
+                column
+            )
+            == 1
+        )
+    
+    def get_structural_neighbors(
+        self,
+        row,
+        column):
+
+        cells = [
+            (row, column),
+            (row - 1, column),
+            (row + 1, column),
+            (row, column - 1),
+            (row, column + 1)
+        ]
+
+        valid_cells = []
+
+        for cell_row, cell_column in cells:
+
+            if self.is_valid_cell(
+                cell_row,
+                cell_column):
+
+                valid_cells.append(
+                    (cell_row, cell_column)
+                )
+            
+        
+        return valid_cells
+
+
+
 
     # --------------------------------------------------
     # RAYCAST OTIMIZADO

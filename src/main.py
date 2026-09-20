@@ -1,11 +1,30 @@
 import pygame
 
+from config.game_config import (
+    WINDOW_WIDTH,
+    WINDOW_HEIGHT,
+    FPS,
+    GAME_TITLE
+)
+
+from config.maze_config import (
+    MAZE_WIDTH,
+    MAZE_HEIGHT,
+    CELL_SIZE,
+    MAZE_MUTATION_INTERVAL,
+    MAZE_MUTATION_SIZE,
+    MAZE_PLAYER_SAFE_RADIUS,
+    MAZE_MUTATION_INFLUENCE_RADIUS,
+    MAZE_MIN_REACHABLE_RATIO
+)
+
 from entities.player import Player
 from camera import Camera
 from maze.maze import Maze
-from maze.mazes import generate_maze, set_cell_size
+from maze.maze_generate import generate_maze, set_cell_size
 from maze.maze_mutation import MazeMutation
 from lighting.lighting_renderer import LightingRenderer
+from entities.artifact import MotherArtifact
 
 
 pygame.init()
@@ -16,8 +35,8 @@ pygame.init()
 # --------------------------------------------------
 
 maze = Maze(
-    generate_maze(51, 51),
-    set_cell_size()
+    generate_maze(MAZE_WIDTH, MAZE_HEIGHT),
+    CELL_SIZE
 )
 
 
@@ -27,10 +46,11 @@ maze = Maze(
 
 mutation = MazeMutation(
     maze,
-    mutation_interval=3.0,
-    player_safe_radius=150,
-    mutation_influence_radius=500,
-    min_reachable_ratio=0.85
+    mutation_interval=MAZE_MUTATION_INTERVAL,
+    mutation_size=MAZE_MUTATION_SIZE,
+    player_safe_radius=MAZE_PLAYER_SAFE_RADIUS,
+    mutation_influence_radius=MAZE_MUTATION_INFLUENCE_RADIUS,
+    min_reachable_ratio=MAZE_MIN_REACHABLE_RATIO
 )
 
 
@@ -38,8 +58,8 @@ mutation = MazeMutation(
 # CONFIGURAÇÃO DA JANELA
 # --------------------------------------------------
 
-WINDOW_WIDTH = 1280
-WINDOW_HEIGHT = 720
+WIDTH = WINDOW_WIDTH
+HEIGHT = WINDOW_HEIGHT
 
 fullscreen = False
 
@@ -47,7 +67,7 @@ screen = pygame.display.set_mode(
     (WINDOW_WIDTH, WINDOW_HEIGHT)
 )
 
-pygame.display.set_caption("The Mazze")
+pygame.display.set_caption(GAME_TITLE)
 
 
 # --------------------------------------------------
@@ -75,16 +95,22 @@ player_position = pygame.Vector2(
 
 player = Player(player_position)
 
+artifact = MotherArtifact(maze)
+
+artifact.relocate(
+    player.position
+)
+
 
 # --------------------------------------------------
 # CÂMERA
 # --------------------------------------------------
 
-WIDTH, HEIGHT = screen.get_size()
+SCREEN_WIDTH, SCREEN_HEIGHT = screen.get_size()
 
 camera = Camera(
-    WIDTH,
-    HEIGHT
+    SCREEN_WIDTH,
+    SCREEN_HEIGHT
 )
 
 
@@ -123,17 +149,17 @@ def set_display_mode(fullscreen_mode):
 
         screen = pygame.display.set_mode(
             (
-                WINDOW_WIDTH,
-                WINDOW_HEIGHT
+                WIDTH,
+                HEIGHT
             )
         )
 
-    WIDTH, HEIGHT = screen.get_size()
+    SCREEN_WIDTH, SCREEN_HEIGHT = screen.get_size()
 
     # Atualiza a câmera.
 
-    camera.viewport_width = WIDTH
-    camera.viewport_height = HEIGHT
+    camera.viewport_width = SCREEN_WIDTH
+    camera.viewport_height = SCREEN_HEIGHT
 
     # Atualiza as superfícies da iluminação.
 
@@ -175,16 +201,15 @@ while running:
 
             if not fullscreen:
 
-                WIDTH = event.w
-                HEIGHT = event.h
+                SCREEN_WIDTH = event.w
+                SCREEN_HEIGHT = event.h
 
                 screen = pygame.display.set_mode(
-                    (WIDTH, HEIGHT),
-                    pygame.RESIZABLE
+                    (SCREEN_WIDTH, SCREEN_HEIGHT)
                 )
 
-                camera.viewport_width = WIDTH
-                camera.viewport_height = HEIGHT
+                camera.viewport_width = SCREEN_WIDTH
+                camera.viewport_height = SCREEN_HEIGHT
 
                 lighting_renderer.update_screen(
                     screen
@@ -228,20 +253,11 @@ while running:
                     running = False
 
 
-            # ------------------------------------------
-            # TESTE MANUAL DE MUTAÇÃO
-            # ------------------------------------------
-
-            elif event.key == pygame.K_m:
-
-                mutation.mutate()
-
-
     # --------------------------------------------------
     # DELTA TIME
     # --------------------------------------------------
 
-    dt = clock.tick(60) / 1000
+    dt = clock.tick(FPS) / 1000
 
 
     # --------------------------------------------------
@@ -251,6 +267,11 @@ while running:
     player.update(
         dt,
         maze
+    )
+
+    artifact.update(
+        dt,
+        player.position
     )
 
 
@@ -310,11 +331,16 @@ while running:
         camera.position
     )
 
+    artifact.draw(
+        screen,
+        camera.position
+    )
 
     player.draw(
         screen,
         camera.position
     )
+
 
 
     lighting_renderer.render(

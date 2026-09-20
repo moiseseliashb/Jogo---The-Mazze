@@ -1,6 +1,13 @@
 import pygame
 import math
 
+from config.lighting_config import (
+    LIGHT_RAY_COUNT,
+    LIGHT_BASE_RADIUS,
+    LIGHT_PULSE_AMOUNT,
+    LIGHT_PULSE_SPEED
+)
+
 
 class Light:
 
@@ -17,13 +24,13 @@ class Light:
         self.idle_consumption = idle_consumption
         self.moving_consumption = moving_consumption
 
-        self.ray_count = 360
+        self.ray_count = LIGHT_RAY_COUNT
 
         # --- Dados para o efeito pulsação
 
-        self.base_radius = 100
-        self.pulse_amount = 6
-        self.pulse_speed = 2
+        self.base_radius = LIGHT_BASE_RADIUS
+        self.pulse_amount = LIGHT_PULSE_AMOUNT
+        self.pulse_speed = LIGHT_PULSE_SPEED
 
         self.time = 0.0
         self.current_radius = self.base_radius

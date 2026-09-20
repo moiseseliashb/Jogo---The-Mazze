@@ -1,17 +1,25 @@
 import pygame
 from entities.light import Light
 
+from config.player_config import (
+    PLAYER_RADIUS,
+    PLAYER_SPEED,
+    PLAYER_LIGHT_MAX_ENERGY,
+    PLAYER_LIGHT_IDLE_CONSUMPTION,
+    PLAYER_LIGHT_MOVING_CONSUMPTION
+)
+
 class Player:
     def __init__ (self, position):
 
         self.position = pygame.Vector2(position)
-        self.radius = 15
-        self.speed = 150
+        self.radius = PLAYER_RADIUS
+        self.speed = PLAYER_SPEED
 
         self.light = Light(
-            max_energy=100,
-            idle_consumption=1,
-            moving_consumption=2)
+            max_energy=PLAYER_LIGHT_MAX_ENERGY,
+            idle_consumption=PLAYER_LIGHT_IDLE_CONSUMPTION,
+            moving_consumption=PLAYER_LIGHT_MOVING_CONSUMPTION)
     
         self.font = pygame.font.Font(None, 36)
 
