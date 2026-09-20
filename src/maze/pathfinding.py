@@ -7,35 +7,61 @@ class PathFinding:
 
     
     def find_path(self, start, target):
-        if not self.maze.is_valid_cell(*start):
+        distances, previous = self._search(start)
+
+        if target not in distances:
             return None
 
         
-        if not self.maze.is_valid_cell(*target):
+        return self._reconstruct_path(
+            previous,
+            target
+        )
+
+    def has_path(self, start, target):
+
+        distances, _ = self._search(start)
+
+        return target in distances
+    
+    def get_reachable_cells(self, start):
+        distances, _ = self._search(start)
+
+        return distances
+    
+    def get_farthest_cell(self, start):
+        distances, _ = self._search(start)
+
+        if not distances:
             return None
+
+        
+        return max(
+            distances,
+            key=distances.get
+        )
+    
+    def _search(self, start):
+        if not self.maze.is_valid_cell(*start):
+            return {}, {}
         
         if not self.maze.is_open(*start):
-            return None
-
-        if not self.maze.is_open(*target):
-            return None
-
+            return {}, {}
         
         queue = deque([start])
+
+        distances = {
+            start: 0
+        }
 
         previous = {
             start: None
         }
 
         while queue:
+
             current = queue.popleft()
 
-            if current == target:
-                return self._reconstruct_path(
-                    previous,
-                    target
-                )
-            
             row, column = current
 
             neighbors = [
@@ -62,16 +88,16 @@ class PathFinding:
                     neighbor_column):
                     continue
 
+                distances[neighbor] = (     distances[current] + 1
+                )
+
                 previous[neighbor] = current
 
                 queue.append(neighbor)
         
-        return None
+        return distances, previous
     
-    def has_path(self, start, target):
-        return self.find_path(start, target) is not None
 
-    
     def _reconstruct_path(self, previous, target):
 
         path = []

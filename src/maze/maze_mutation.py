@@ -3,7 +3,13 @@ import pygame
 from maze.pathfinding import PathFinding
 
 class MazeMutation:
-    def __init__(self, maze, mutation_interval = 3.0, mutation_size = 3, player_safe_radius = 150):
+    def __init__(self,
+    maze,
+    mutation_interval = 3.0,
+    mutation_size = 3,
+    player_safe_radius = 150,
+    mutation_influence_radius = 500,
+    min_reachable_ratio = 0.85):
 
         self.maze = maze
 
@@ -13,6 +19,10 @@ class MazeMutation:
         self.mutation_size = mutation_size
 
         self.player_safe_radius = player_safe_radius
+        self.mutation_influence_radius = mutation_influence_radius
+
+        self.min_reachable_ratio = min_reachable_ratio
+
         self.player_position = None
 
         self.pathfinder = PathFinding(maze)
@@ -51,7 +61,7 @@ class MazeMutation:
                 continue
 
             if self.is_near_player(row, column):
-                return
+                continue
 
             if self.maze.is_wall(row, column):
                 cells_to_open.append((row, column))
@@ -79,13 +89,77 @@ class MazeMutation:
         return cells
     
     def choose_random_cell(self):
+
         cells = self.get_mutable_cells()
 
         if not cells:
             return None
+
+        weighted_cells = []
+
+        for cell in cells:
+
+            row, column = cell
+
+            weight = self.get_mutation_weight(
+                row,
+                column
+            )
+
+            if weight <= 0:
+                continue
+
+            weighted_cells.append(
+                (cell, weight)
+            )
+
+        if not weighted_cells:
+            return None
+
+        cells_only = [
+            cell
+            for cell, weight in weighted_cells
+        ]
+
+        weights_only = [
+            weight
+            for cell, weight in weighted_cells
+        ]
+
+        return random.choices(
+            cells_only,
+            weights=weights_only,
+            k=1
+        )[0]
         
-        return random.choice(cells)
-    
+    def get_mutation_weight(self, row, column):
+        if self.player_position is None:
+            return 1.0
+        
+        cell_center = pygame.Vector2(
+            column * self.maze.cell_size + self.maze.cell_size / 2 ,
+            row * self.maze.cell_size + self.maze.cell_size / 2
+        )
+
+        distance = cell_center.distance_to(
+            self.player_position
+        )
+
+        if distance <= self.player_safe_radius:
+            return 0.0
+
+        if distance <= self.mutation_influence_radius:
+            return 3.0
+
+        distance_ratio = (
+            distance - self.player_safe_radius
+        ) / (
+            self.mutation_influence_radius - self.player_safe_radius
+        )
+
+        return 0.5 + distance_ratio * 2.5
+
+
     def create_region(self, center):
         center_row, center_column = center
 
@@ -139,57 +213,39 @@ class MazeMutation:
         )
     
     def find_distant_target(self, start):
-        reachable_cells = []
-
-        for row in range(self.maze.height):
-            for column in range(self.maze.width):
-
-                cell = (row, column)
-
-                if not self.maze.is_open(row, column):
-                    continue
-                
-                if cell == start:
-                    continue
-
-                path = self.pathfinder.find_path(
-                    start,
-                    cell
-                )
-
-                if path is None:
-                    continue
-
-                reachable_cells.append(
-                    (len(path), cell)
-                )
-            
-        if not reachable_cells:
-            return None
+        return self.pathfinder.get_farthest_cell(start)
+    
+    def get_reachable_area(self, start):
+        return self.pathfinder.get_reachable_cells(start)
+    
+    def mutation_preserves_reachability(self, before_cells, after_cells):
+        if not before_cells:
+            return False
         
-        reachable_cells.sort(
-            key=lambda item: item[0], reverse=True
+        reachable_before = len(before_cells)
+        reachable_after = len(after_cells)
+
+        ratio = (
+            reachable_after / reachable_before
         )
 
-        return reachable_cells[0][1]
+        return ratio >= self.min_reachable_ratio
 
-    
+
     def test_mutation(self, cells):
         player_cell = self.get_player_cell()
 
-        if  player_cell is None:
+        if player_cell is None:
             return False
 
-        
         if not self.maze.is_open(*player_cell):
             return False
 
-        
-        target = self.find_distant_target(
+        reachable_before = self.get_reachable_area(
             player_cell
         )
 
-        if target is None:
+        if not reachable_before:
             return False
 
         
@@ -203,20 +259,28 @@ class MazeMutation:
                     self.maze.layout[row][column]
                 )
             )
+
         
         self.toggle_cells(cells)
 
-        path_exists = self.pathfinder.has_path(
-            player_cell,
-            target
+        reachable_after = self.get_reachable_area(
+            player_cell
         )
 
-        if path_exists:
+        mutation_is_valid = (
+            self.mutation_preserves_reachability(
+                reachable_before,
+                reachable_after
+            )
+        )
+
+        if mutation_is_valid:
             return True
 
+        
         for row, column, value in original_values:
             self.maze.layout[row][column] = value
-        
+
         self.maze._rebuild_walls()
 
         return False
@@ -228,3 +292,6 @@ class MazeMutation:
             return
         
         self.test_mutation(cells)
+
+
+

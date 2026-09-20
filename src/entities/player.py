@@ -13,6 +13,8 @@ class Player:
             idle_consumption=1,
             moving_consumption=2)
     
+        self.font = pygame.font.Font(None, 36)
+
     def update(self, dt, maze):
         direction = pygame.Vector2(0, 0)
 
@@ -73,9 +75,7 @@ class Player:
             self.radius
         )
 
-        font = pygame.font.Font(None, 36)
-
-        light_text = font.render(
+        light_text = self.font.render(
             f"Light: {self.light.energy:.1f}",
             True,
             (255, 255, 255))
