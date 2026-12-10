@@ -62,11 +62,11 @@ class LightingRenderer:
             special_flags=pygame.BLEND_RGBA_MIN
         )
 
-        """ self.darkness.blit(
+        """self.darkness.blit(
             self.light_gradient,
             (0, 0),
             special_flags=pygame.BLEND_RGBA_SUB
-        ) """
+        )"""
 
         self.screen.blit(
             self.light_gradient,

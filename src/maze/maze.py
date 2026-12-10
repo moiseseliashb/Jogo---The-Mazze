@@ -1,5 +1,7 @@
 import pygame
 
+from world.regions import RegionRegistry
+
 from config.game_config import (
     WINDOW_WIDTH,
     WINDOW_HEIGHT,
@@ -29,7 +31,11 @@ class Maze:
         self.width = len(layout[0])
         self.height = len(layout)
 
+        self.revision = 0
         self.walls = self._build_walls()
+        # O registo define regras, não posições narrativas. A geografia será
+        # preenchida quando as regiões da história forem especificadas.
+        self.region_registry = RegionRegistry(self.width, self.height)
 
     # --------------------------------------------------
     # DESENHO
@@ -84,15 +90,18 @@ class Maze:
                 screen_x = world_x - camera_position.x
                 screen_y = world_y - camera_position.y
 
+                # Pedra azul-acinzentada: a luz existente continua a revelar
+                # o cenário, mas as paredes deixam de ser blocos brancos.
                 pygame.draw.rect(
                     surface,
-                    (255, 255, 255),
-                    (
-                        int(screen_x),
-                        int(screen_y),
-                        self.cell_size,
-                        self.cell_size
-                    )
+                    (31, 40, 54),
+                    (int(screen_x), int(screen_y), self.cell_size, self.cell_size)
+                )
+                pygame.draw.rect(
+                    surface,
+                    (43, 55, 72),
+                    (int(screen_x), int(screen_y), self.cell_size, self.cell_size),
+                    1
                 )
 
     # --------------------------------------------------
@@ -192,7 +201,7 @@ class Maze:
     def get_open_neighbors(self, row, column):
         neighbors = [
             (row - 1, column),
-            (row + 2, column),
+            (row + 1, column),
             (row, column - 1),
             (row, column + 1)
         ]
@@ -392,6 +401,49 @@ class Maze:
             0 <= column < self.width
         )
 
+    def register_region(self, name, cells, mutations_enabled=False,
+                        light_unlimited=False, energy_unlimited=False,
+                        region_type="permanent"):
+        """Regista uma região com regras próprias, sem escolher a sua localização."""
+        return self.region_registry.register(
+            name,
+            cells,
+            mutations_enabled=mutations_enabled,
+            light_unlimited=light_unlimited,
+            energy_unlimited=energy_unlimited,
+            region_type=region_type,
+        )
+
+    def get_region_at(self, row, column):
+        return self.region_registry.get_at(row, column)
+
+    def get_region_property(self, row, column, property_name, default=False):
+        region = self.get_region_at(row, column)
+        return getattr(region, property_name, default) if region else default
+
+    def is_region_mutable(self, row, column):
+        return self.get_region_property(row, column, "mutations_enabled", True)
+
+    def is_light_unlimited_at(self, row, column):
+        return self.get_region_property(row, column, "light_unlimited", False)
+
+    def is_energy_unlimited_at(self, row, column):
+        return self.get_region_property(row, column, "energy_unlimited", False)
+
+    def get_region_summary(self):
+        """Resumo estável para HUD, debug e futura serialização do mundo."""
+        return [
+            {
+                "name": region.name,
+                "type": region.region_type,
+                "cell_count": len(region.cells),
+                "mutations_enabled": region.mutations_enabled,
+                "light_unlimited": region.light_unlimited,
+                "energy_unlimited": region.energy_unlimited,
+            }
+            for region in self.region_registry.all()
+        ]
+
     def is_mutable(self, row, column):
 
         if not self.is_valid_cell(row, column):
@@ -403,59 +455,40 @@ class Maze:
         if column == 0 or column == self.width - 1:
             return False
 
+        if not self.is_region_mutable(row, column):
+            return False
+
         return True
 
     def set_cell(self, row, column, value):
-
-        if value not in ('#', '.'):
-            return
-
-        if not self.is_mutable(row, column):
-            return
-
+        """Altera uma célula e invalida caches apenas quando há mudança real."""
+        if value not in ('#', '.') or not self.is_mutable(row, column):
+            return False
+        if self.layout[row][column] == value:
+            return False
         self.layout[row][column] = value
-
-        self._rebuild_walls()
+        self._mark_layout_changed()
+        return True
 
     def set_cells(self, cells, value):
-
         if value not in ('#', '.'):
-            return
-
-        valid_cells = []
-
-        for row, column in cells:
-
-            if self.is_mutable(row, column):
-                valid_cells.append(
-                    (row, column)
-                )
-
-        for row, column in valid_cells:
-            self.layout[row][column] = value
-
-        if valid_cells:
-            self._rebuild_walls()
+            return 0
+        changed = []
+        for row, column in set(cells):
+            if (self.is_mutable(row, column)
+                    and self.layout[row][column] != value):
+                self.layout[row][column] = value
+                changed.append((row, column))
+        if changed:
+            self._mark_layout_changed()
+        return len(changed)
 
     def mutate_cells(self, cells, value):
+        return self.set_cells(cells, value)
 
-        mutable_cells = []
-
-        for row, column in cells:
-
-            if self.is_mutable(row, column):
-                mutable_cells.append(
-                    (row, column)
-                )
-
-        if not mutable_cells:
-            return
-
-        self.set_cells(
-            mutable_cells,
-            value
-        )
+    def _mark_layout_changed(self):
+        self.revision += 1
+        self._rebuild_walls()
 
     def _rebuild_walls(self):
-
         self.walls = self._build_walls()

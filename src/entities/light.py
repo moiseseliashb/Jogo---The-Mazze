@@ -34,8 +34,9 @@ class Light:
 
         self.time = 0.0
         self.current_radius = self.base_radius
+        self.intensity_ratio = 1.0
 
-    def update(self, dt, is_moving):
+    def update(self, dt, is_moving, consumption_enabled=True):
 
         self.time += dt
 
@@ -43,23 +44,29 @@ class Light:
             self.time * self.pulse_speed
         )
 
-        self.current_radius = (
-            self.base_radius
-            +
-            pulse * self.pulse_amount
+        # A intensidade visual acompanha a reserva apresentada no HUD.
+        # Menos Luz significa menor alcance, não apenas uma barra mais vazia.
+        self.intensity_ratio = max(
+            0.0,
+            min(1.0, self.energy / max(1.0, self.max_energy))
         )
+        pulsing_radius = self.base_radius + pulse * self.pulse_amount
+        self.current_radius = max(0.0, pulsing_radius * self.intensity_ratio)
 
         if is_moving:
             consumption = self.moving_consumption
         else:
             consumption = self.idle_consumption
 
-        self.energy -= consumption * dt
+        if consumption_enabled:
+            self.energy -= consumption * dt
 
-        self.energy = max(
-            0,
-            self.energy
+        self.energy = max(0, self.energy)
+        self.intensity_ratio = max(
+            0.0,
+            min(1.0, self.energy / max(1.0, self.max_energy))
         )
+        self.current_radius = max(0.0, pulsing_radius * self.intensity_ratio)
 
     def calculate_visibility(
         self,
